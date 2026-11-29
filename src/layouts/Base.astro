@@ -120,6 +120,9 @@ function isActive(href: string) {
 			src="https://static.cloudflareinsights.com/beacon.min.js"
 			data-cf-beacon='{"token": "222df8bb2d364803af7f8f5bdf460459"}'
 		/>
+		{/* First-party engagement beacon (LABS-106, traffic kit v2): time on page, scroll depth, outbound and
+		    download clicks, served by this site's Worker at /t.js and posted to /_e. */}
+		<script is:inline src="/t.js" defer></script>
 	</head>
 	<body>
 		<EmDashBodyStart page={pageCtx} />

@@ -11,7 +11,7 @@
 		"typecheck": "astro check",
 		"bootstrap": "emdash init && emdash seed",
 		"seed": "emdash seed",
-		"test:traffic": "node --test scripts/traffic.test.mjs",
+		"test:traffic": "node --test scripts/traffic.test.mjs scripts/traffic-v2.test.mjs && node --test src/traffic-kit/test/",
 		"postinstall": "patch-package"
 	},
 	"dependencies": {

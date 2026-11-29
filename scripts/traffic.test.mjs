@@ -40,6 +40,7 @@ const res = (status = 200, type = "text/html; charset=utf-8") => new Response(nu
 function memoryD1() {
 	const db = new DatabaseSync(":memory:");
 	db.exec(readFileSync(new URL("../migrations-logs/0001_page_views.sql", import.meta.url), "utf8"));
+	db.exec(readFileSync(new URL("../migrations-logs/0002_traffic_v2.sql", import.meta.url), "utf8"));
 	const d1 = {
 		prepare(sql) {
 			return { bind: (...args) => ({ run: async () => db.prepare(sql).run(...args) }) };
@@ -187,7 +188,7 @@ describe("D1 write path", () => {
 	});
 
 	it("has no retention or purge anywhere", () => {
-		for (const f of ["../src/traffic.ts", "../src/worker.ts", "../migrations-logs/0001_page_views.sql"]) {
+		for (const f of ["../src/traffic.ts", "../src/worker.ts", "../src/traffic-events.ts", "../migrations-logs/0001_page_views.sql", "../migrations-logs/0002_traffic_v2.sql"]) {
 			const src = readFileSync(new URL(f, import.meta.url), "utf8");
 			assert.ok(!/DELETE\s+FROM|DROP\s+TABLE|retention\(|purge\(/i.test(src), f);
 		}

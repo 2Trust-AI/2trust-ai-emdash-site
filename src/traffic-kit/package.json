@@ -1,0 +1,13 @@
+{
+  "name": "traffic-kit-site",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Traffic logging v2 add-on for site Workers (INN-41): visitor and session ids, engagement beacon, events.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/"
+  }
+}

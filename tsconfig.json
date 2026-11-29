@@ -3,5 +3,7 @@
 	"compilerOptions": {
 		"types": ["node"]
 	},
-	"include": ["src", ".astro/types.d.ts", "emdash-env.d.ts"]
+	"include": ["src", ".astro/types.d.ts", "emdash-env.d.ts"],
+	// LABS-106: the traffic kit is copied unchanged and type-checked by its own JSDoc; imports use its index.d.ts.
+	"exclude": ["src/traffic-kit"]
 }
