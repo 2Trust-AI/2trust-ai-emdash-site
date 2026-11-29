@@ -17,6 +17,12 @@
 //
 // Hot path: the insert runs in ctx.waitUntil after the response is ready, one INSERT per request, no reads.
 // Any failure is caught and logged; a page is never slowed down or broken by logging.
+//
+// Version 2 (LABS-106, INN-41, standard section 6): the Worker assigns visitor and session ids with the traffic
+// kit (src/traffic-kit, copied unchanged) and passes them in, so each row also carries the 11 v2 columns
+// (V2_COLS). The kit's own routes (/t.js, /_e) are not page views and are skipped here.
+
+import { V2_COLS, isKitPath, v2Columns, type Ids, type V2Row } from './traffic-kit/index.js';
 
 const UA_CAP = 1000;
 const URL_CAP = 2000;
@@ -210,6 +216,7 @@ const ASSET_TYPE = /^(image|font|video|audio)\/|^text\/css|javascript|^applicati
 /** Kind of request, or null to skip. */
 export function viewKind(req: Request, res: Response): ViewKind | null {
   const path = new URL(req.url).pathname;
+  if (isKitPath(path)) return null; // the kit's beacon script and collector: recorded in page_engagement and events
   const method = req.method.toUpperCase();
   const read = method === 'GET' || method === 'HEAD';
   const purpose = `${req.headers.get('sec-purpose') ?? ''} ${req.headers.get('purpose') ?? ''} ${req.headers.get('x-moz') ?? ''}`;
@@ -228,7 +235,7 @@ export function viewKind(req: Request, res: Response): ViewKind | null {
   return 'other';
 }
 
-export interface ViewRow {
+export interface ViewRow extends V2Row {
   ts: string;
   day: string;
   method: string;
@@ -276,8 +283,16 @@ type Cf = {
 const str = (v: unknown, cap = 120) => (typeof v === 'string' && v ? v.slice(0, cap) : null);
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Builds the row for one request. Pure: no I/O. */
-export function buildRow(req: Request, res: Response, kind: string, responseMs: number | null = null, now = new Date(), userId: string | null = null): ViewRow {
+/** Builds the row for one request. Pure: no I/O. ids is the result of assignIds (null: no ids, v2 columns still filled). */
+export function buildRow(
+  req: Request,
+  res: Response,
+  kind: string,
+  responseMs: number | null = null,
+  now = new Date(),
+  userId: string | null = null,
+  ids: Partial<Ids> | null = null,
+): ViewRow {
   const url = new URL(req.url);
   const ua = req.headers.get('user-agent') ?? '';
   const bot = classifyBot(ua);
@@ -325,6 +340,7 @@ export function buildRow(req: Request, res: Response, kind: string, responseMs: 
     bot_score: bm && typeof bm.score === 'number' ? bm.score : null,
     verified_bot: bm && typeof bm.verifiedBot === 'boolean' ? (bm.verifiedBot ? 1 : 0) : null,
     user_id: userId ? userId.slice(0, 200) : null,
+    ...v2Columns(req, ids),
   };
 }
 
@@ -332,16 +348,23 @@ export const COLS: (keyof ViewRow)[] = [
   'ts', 'day', 'method', 'host', 'path', 'query', 'status', 'kind', 'ms', 'ip', 'referrer_host', 'referrer_url', 'utm_source', 'utm_medium', 'utm_campaign',
   'ai_referrer', 'accept_language', 'country', 'region', 'city', 'postal', 'lat', 'lon', 'timezone', 'colo', 'asn', 'as_org', 'tls_version', 'http_protocol',
   'browser', 'device', 'bot_class', 'bot_name', 'ua', 'bot_score', 'verified_bot', 'user_id',
+  ...V2_COLS,
 ];
 const INSERT = `INSERT INTO page_views (${COLS.join(', ')}) VALUES (${COLS.map(() => '?').join(', ')})`;
 
 /** Logs one request if it counts. Never throws. */
-export async function logView(db: D1Database | undefined, req: Request, res: Response, responseMs: number | null = null): Promise<void> {
+export async function logView(
+  db: D1Database | undefined,
+  req: Request,
+  res: Response,
+  responseMs: number | null = null,
+  ids: Partial<Ids> | null = null,
+): Promise<void> {
   try {
     if (!db) return;
     const kind = viewKind(req, res);
     if (!kind) return;
-    const row = buildRow(req, res, kind, responseMs);
+    const row = buildRow(req, res, kind, responseMs, new Date(), null, ids);
     await db.prepare(INSERT).bind(...COLS.map((c) => row[c])).run();
   } catch (err) {
     console.error('page view log failed', String(err)); // migration not applied yet, or D1 trouble: serve normally
