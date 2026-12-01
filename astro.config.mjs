@@ -7,6 +7,8 @@ import resendPlugin from "emdash-plugin-resend";
 import { defineConfig, fontProviders } from "astro/config";
 import emdash from "emdash/astro";
 
+import { pageLastmod } from "./scripts/page-lastmod.mjs";
+
 export default defineConfig({
 	output: "server",
 	adapter: cloudflare(),
@@ -49,4 +51,8 @@ export default defineConfig({
 		},
 	],
 	devToolbar: { enabled: false },
+	// LABS-113: build-time <lastmod> dates for /sitemap.xml (src/sitemap.ts), from each page's git history.
+	vite: {
+		define: { __PAGE_LASTMOD__: JSON.stringify(pageLastmod()) },
+	},
 });

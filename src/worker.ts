@@ -2,6 +2,7 @@ import handler from "@astrojs/cloudflare/entrypoints/server";
 
 import { classifyBot, logView } from "./traffic";
 import { serverEvents } from "./traffic-events";
+import { sitemapResponse } from "./sitemap";
 import { assignIds, handleBeacon, logEvent, readIds, serveBeacon, withCookies, type Ids } from "./traffic-kit/index.js";
 
 export { PluginBridge } from "@emdash-cms/cloudflare/sandbox";
@@ -19,6 +20,9 @@ type Env = { LOGS?: D1Database } & Record<string, unknown>;
  * Caching: this site configures no Astro or EmDash route cache and never uses cf.cacheEverything.
  * Cookies are added here, after the Astro handler returns, so even a future cache inside the handler would
  * store the response without Set-Cookie. Never move withCookies into a cached path.
+ *
+ * Sitemap (LABS-113): /sitemap.xml is answered here, before EmDash's injected sitemap route can run, and the
+ * old EmDash sub-sitemaps 301 to it. It is still logged below like any other request. See src/sitemap.ts.
  */
 export default {
 	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -32,7 +36,7 @@ export default {
 		}
 
 		const started = Date.now();
-		const response = await handler.fetch(request, env as never, ctx);
+		const response = sitemapResponse(request) ?? (await handler.fetch(request, env as never, ctx));
 		let ids: Ids | null = null;
 		try {
 			ids = assignIds(request, {
