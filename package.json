@@ -11,9 +11,10 @@
 		"typecheck": "astro check",
 		"bootstrap": "emdash init && emdash seed",
 		"seed": "emdash seed",
-		"test": "npm run test:traffic && npm run test:llms",
+		"test": "npm run test:traffic && npm run test:llms && npm run test:sitemap",
 		"test:traffic": "node --test scripts/traffic.test.mjs scripts/traffic-v2.test.mjs && node --test src/traffic-kit/test/",
 		"test:llms": "node --test scripts/llms-txt.test.mjs",
+		"test:sitemap": "node --test scripts/sitemap.test.mjs",
 		"postinstall": "patch-package"
 	},
 	"dependencies": {
